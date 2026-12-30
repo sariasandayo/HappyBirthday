@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>まどの続き</title>
-<meta name="claude:search" content="黒いマーカーで塗ったシートの窓に答えを書き込んで進む、スマホ向けの謎解きページ。絵の謎が3枚あり、上の番号で自由に行き来して、探した物の文字を入力する。番号の枠に文字を当てはめて最後の言葉を作る。謎はファイルでも受け取れる。">
+<meta name="claude:search" content="スマホ向けの謎解き補助ページ。上の番号1から3を開くと謎のファイルがダウンロードされ、解いた答えの文字を黒いマーカーで塗ったシートの窓に入力する。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="format-detection" content="telephone=no">
@@ -43,17 +43,15 @@ input.win::placeholder{color:#737987;font-size:17px;letter-spacing:0}
 .go{display:block;width:100%;min-height:56px;margin-top:24px;border:0;background:var(--pink);font-size:20px;line-height:28px;padding:14px;text-align:center;text-decoration:none}
 .go:active{background:#ffa9bb}
 .msg{min-height:40px;color:var(--deep);text-align:center}
-.pic{display:block;width:100%;height:auto;background:var(--paper)}
-.items{display:grid;gap:6px;padding:20px}
-.item{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:center;gap:12px;padding:12px;background:var(--paper)}
-.item .pic{max-height:360px}
-.item .win{border:2px solid var(--ink);height:64px;line-height:60px;padding:0;font-size:30px}
-.item label{position:relative;display:block}.item label b{position:absolute;left:7px;top:4px;font-size:16px;line-height:20px;z-index:1}
-.item.on .win{border-color:transparent;background:var(--pink)}
-.sheet.board{padding:20px}
-.answer{margin-top:24px}
-.answer .win{border:2px solid var(--ink)}
-.answer .win[readonly]{background:var(--pink);border-color:transparent}
+.doc{display:flex;align-items:center;justify-content:center;gap:16px;padding:20px 12px;background:var(--paper);font-size:28px}
+.doc svg{width:44px;height:56px;flex:none}
+.where{margin-top:16px;line-height:32px;text-align:center}
+.items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.items label{position:relative;display:block}
+.items b{position:absolute;left:8px;top:4px;font-size:18px;line-height:24px;z-index:1}
+.items .win{height:84px;line-height:84px;padding:0;font-size:36px}
+.items .on .win,.sheet .win[readonly]{background:var(--pink)}
+.send{background:var(--ink)!important;color:#fff!important}
 
 .quiet{border:0;background:none;padding:0 4px;min-height:44px;line-height:40px;color:var(--soft);text-decoration:underline;text-underline-offset:5px}
 .file{display:block;width:fit-content;margin:24px auto 0;text-align:center}
@@ -62,7 +60,7 @@ input.win::placeholder{color:#737987;font-size:17px;letter-spacing:0}
 #test{position:fixed;inset:auto 0 0;background:#fff;border-top:3px solid var(--deep);padding:8px;display:flex;gap:4px;overflow-x:auto;font:14px/20px sans-serif}
 #test button{flex:none;min-height:44px;padding:0 10px;border:1px solid #888;background:#fff}
 .testing main{padding-bottom:140px}
-@media(max-width:350px){.sheet,.sheet.board,.items{padding-inline:14px}.item{padding:10px 8px;gap:8px;grid-template-columns:minmax(0,1fr) 56px}}
+@media(max-width:350px){.sheet{padding-inline:16px}.where{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -77,32 +75,20 @@ input.win::placeholder{color:#737987;font-size:17px;letter-spacing:0}
    ここだけ直せば中身が変わる
    ============================================================ */
 const MISSIONS = [
-  { type: 'word', pic: 'postcard',      // 茶封筒＋淡路島 → 中の絵葉書は車。1=C 2=A 3=R
-    placeholder: '英語で3文字',
-    answers: ['CAR'], file: 'nazo1.docx' },
-
-  { type: 'items',                      // 絵と同じ物を部屋で探し、番号のマスの文字を読む。4=U 5=K 6=S
-    items: [
-      { pic: 'logo', no: 4, answer: 'U' },   // SMALL / ANIMAL / PRODUCTS の3行目5文字目
-      { pic: 'milk', no: 5, answer: 'K' },   // MILK の4文字目
-      { pic: 'tin', no: 6, answer: 'S' }     // MLESNA の4文字目
-    ],
-    file: 'nazo2.docx' },
-
-  { type: 'word', pic: 'arrange',       // 34156215 = RUCKSACK
-    placeholder: '',
-    answers: ['RUCKSACK'], file: 'nazo3.docx' }   // 3枚目のファイルだけ暗証番号入り
+  { type: 'word', placeholder: '英語で3文字', answers: ['CAR'], file: 'nazo1' },                        // 1=C 2=A 3=R
+  { type: 'items', items: [{ no: 4, answer: 'U' }, { no: 5, answer: 'K' }, { no: 6, answer: 'S' }], file: 'nazo2' },
+  { type: 'word', placeholder: '', answers: ['RUCKSACK'], file: 'nazo3' }                               // 暗証番号入りはこのファイルだけ
 ];
 const SEEK = { title: 'リュックサックを\n探してみましょう。', button: '見つけた！' };
 const ASK = {
   title: '3枚目の謎をAIに送り、\n暗証番号を\n聞いてみましょう。',
-  note: 'スクショではなくファイルで',
+  note: '送るのは nazo3 のファイル',
   say: '暗証番号だけ答えて'
 };
 /* ============================================================ */
 
 const KEY = 'mado-v3', app = document.getElementById('app'), tabs = document.querySelector('#tabs div'), test = document.getElementById('test');
-const fresh = () => ({ tab: 0, solved: [], items: [], found: false });
+const fresh = () => ({ tab: 0, solved: [], items: [], got: [], found: false });
 let s = fresh();
 try { s = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!MISSIONS[s.tab]) s = fresh();
@@ -112,65 +98,6 @@ const norm = v => v.normalize('NFKC').toUpperCase().replace(/[\s・、,.。]/g, 
 const el = (tag, props = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
   n.append(...kids.filter(Boolean)); return n;
-};
-
-/* 謎の絵。マスは [列数, 印を付ける位置(0から)] で描く */
-const INK = '#1d1f26', PINK = '#ffc2cf', T = 'font-family="Klee One,Hiragino Maru Gothic ProN,sans-serif" font-weight="600" text-anchor="middle"';
-const cells = (x, y, n, w, h, hit = -1, line = 1.6, no = '') => Array.from({ length: n }, (_, i) =>
-  `<rect x="${x + i * w}" y="${y}" width="${w}" height="${h}" fill="${i === hit ? PINK : '#fff'}" stroke="${INK}" stroke-width="${line}"/>` +
-  (i === hit ? `<text x="${x + i * w + w / 2}" y="${y + h * .81}" font-size="${h * .86}" fill="${INK}" ${T}>${no}</text>` : '')).join('');
-/* 番号の枠を横に並べる */
-const numbers = (x, y, w, h, str) => [...str].map((c, i) =>
-  `<rect x="${x + i * w}" y="${y}" width="${w}" height="${h}" fill="${PINK}" stroke="${INK}" stroke-width="2.2"/><text x="${x + i * w + w / 2}" y="${y + h * .76}" font-size="${h * .7}" fill="${INK}" ${T}>${c}</text>`).join('');
-const PICS = {
-  postcard: ['0 0 320 318', '縦長の茶封筒と、色の付いた島の地図。下に1、2、3の枠', `
-    <path d="M24 66 33 28H87L96 66Z" fill="#b98546" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <rect x="33" y="38" width="54" height="60" fill="#fff" stroke="${INK}" stroke-width="2.5"/><text x="60" y="61" font-size="24" fill="${INK}" ${T}>？</text>
-    <path d="M24 66H96V236H24Z" fill="#cf9d5e" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M65 67V224M25 224H95" stroke="#a87437" stroke-width="2" fill="none"/>
-    <path d="M109 121v18M100 130h18" stroke="${INK}" stroke-width="4"/>
-    <rect x="122" y="10" width="190" height="156.8" fill="#bfe0f2"/><path d="M169.0 75.0 165.5 79.3 163.7 80.0 163.0 79.5 165.1 77.8 162.7 77.0 163.4 76.1 162.3 74.8 161.5 77.3 159.7 79.0 160.5 79.7 160.5 81.6 158.8 81.3 156.0 83.4 155.1 82.2 155.3 80.2 156.9 78.6 156.9 80.4 157.8 80.2 159.1 78.4 156.0 76.6 155.7 78.6 154.7 79.4 148.8 80.4 146.4 81.7 145.7 80.5 142.8 82.5 143.1 84.2 138.4 86.0 137.2 86.0 136.7 85.1 134.8 86.3 133.9 85.8 134.5 85.1 132.3 81.7 132.3 79.7 133.3 79.4 132.0 78.0 129.7 78.6 127.3 77.8 122.0 82.8 122.0 44.9 124.7 43.7 128.4 38.2 133.5 34.1 137.7 32.3 139.1 27.9 137.4 26.2 137.5 25.2 142.2 24.6 141.2 23.7 145.7 22.0 151.1 21.5 151.2 20.2 153.7 19.9 156.0 17.3 158.6 19.2 161.4 18.2 161.5 19.1 165.5 18.9 162.7 20.4 163.0 22.4 168.5 24.5 170.1 22.7 175.8 20.6 181.9 22.1 202.3 19.9 204.6 18.0 207.4 17.5 214.5 13.8 225.0 14.2 230.3 15.3 232.7 12.9 236.6 11.2 236.5 10.5 243.5 10.0 245.5 13.8 243.6 14.6 240.7 20.0 241.6 20.2 243.2 17.7 244.1 19.1 242.8 20.2 245.4 21.6 246.3 21.0 246.7 21.9 246.1 24.8 247.4 22.8 249.5 23.1 249.5 22.0 247.3 21.8 246.8 20.4 250.0 19.2 251.9 17.2 251.5 18.7 252.7 19.4 252.5 21.1 253.8 19.9 253.8 22.3 254.6 22.6 256.5 22.4 259.4 20.1 260.2 20.5 258.3 22.9 262.4 22.7 263.4 20.6 262.3 21.2 261.1 20.0 263.0 18.8 265.3 20.7 266.9 20.5 265.6 18.9 267.8 18.4 266.0 15.2 270.4 17.0 272.9 15.8 271.9 11.0 273.5 10.0 274.9 10.2 275.5 12.3 274.6 13.4 275.5 14.5 277.0 13.2 277.5 10.0 312.0 10.0 312.0 52.9 310.6 57.8 312.0 59.5 312.0 61.5 308.2 59.5 307.7 58.1 308.5 54.8 307.1 53.1 306.8 49.7 309.1 44.6 309.4 42.4 308.8 42.2 308.0 44.8 307.1 42.9 307.5 45.2 306.5 45.4 305.9 44.3 305.9 45.6 302.9 45.4 300.2 47.5 299.5 49.3 300.4 49.6 299.4 52.2 295.1 58.3 294.6 62.4 295.7 63.8 295.9 66.3 299.2 66.8 304.0 70.6 308.1 71.9 309.3 74.3 311.0 75.0 310.7 77.3 309.0 77.6 310.4 78.4 309.3 79.7 309.9 82.7 305.8 83.4 304.9 82.3 307.7 83.0 307.8 80.7 306.2 80.7 306.2 81.7 304.9 80.7 303.0 81.5 302.0 81.2 302.9 79.5 302.1 79.4 299.8 80.4 300.5 81.2 298.2 82.8 294.7 82.3 294.0 83.6 294.4 84.5 292.7 84.1 287.1 86.7 285.7 88.2 285.6 89.6 286.6 90.5 286.1 91.3 285.1 91.8 283.8 90.5 282.5 92.1 285.0 94.9 284.7 97.2 282.9 96.1 281.9 97.2 282.8 97.7 282.8 98.8 279.1 101.1 277.8 101.0 272.9 112.8 271.0 114.5 272.0 115.7 268.9 118.8 265.9 120.0 264.9 121.6 265.0 123.1 263.9 123.5 264.1 121.1 258.9 120.5 251.2 117.8 248.9 115.6 248.6 113.5 246.4 111.9 247.0 110.7 249.5 110.4 249.0 109.8 245.8 107.3 242.6 106.4 237.9 100.9 235.5 101.6 235.5 100.6 236.4 100.4 235.9 99.1 237.2 98.0 236.2 96.8 239.7 94.5 239.4 93.4 236.9 92.4 238.4 90.5 238.1 89.0 240.7 89.1 240.9 88.4 239.8 86.6 239.1 86.6 238.7 84.6 235.6 82.7 237.4 80.2 241.6 78.9 248.3 72.0 248.3 70.4 249.9 68.5 249.9 61.8 248.6 62.4 247.0 61.0 244.8 61.2 244.8 62.4 243.5 62.6 243.5 61.4 242.0 61.9 242.9 63.9 240.7 62.7 240.6 63.8 235.0 65.1 231.6 64.2 222.8 58.2 215.0 57.9 213.8 58.5 212.8 58.3 212.6 57.2 209.9 60.2 207.7 59.7 207.1 61.2 201.2 60.1 204.1 61.6 199.0 64.5 200.4 64.5 200.0 65.6 197.4 67.0 196.2 67.3 193.9 65.9 190.2 66.9 190.4 68.5 192.8 66.6 194.6 67.3 193.0 69.6 193.3 70.3 192.1 69.8 190.2 73.7 185.5 73.1 185.7 74.3 184.4 74.1 181.6 69.9 171.3 75.0 173.5 72.1 169.7 72.6ZM150.9 86.3 150.8 85.1 152.0 84.4 151.1 83.4 153.5 81.2 154.4 84.8ZM122.1 98.3 124.0 99.1 125.0 100.8 128.1 99.8 128.7 98.8 130.9 98.8 129.5 100.5 127.5 100.9 127.1 103.5 125.3 103.2 124.7 101.4 122.0 102.4ZM207.4 69.0 207.7 72.0 206.8 74.6 205.1 73.9 205.9 73.5 205.6 72.8 202.6 75.3 202.6 73.0 199.3 72.2 199.8 70.3ZM134.9 92.0 130.2 91.4 132.0 90.0 132.4 87.6 133.9 87.1 134.2 90.5 135.2 90.0 135.3 90.9ZM220.6 104.2 223.1 103.8 216.1 107.3 215.8 108.6 209.2 112.7 208.0 113.6 208.4 114.2 207.0 116.3 205.4 116.7 205.4 118.2 202.6 122.2 199.8 133.1 198.5 130.4 197.1 130.3 193.7 124.4 191.5 123.4 189.8 120.6 182.2 118.4 176.8 119.5 171.2 122.5 170.1 125.1 166.8 125.9 165.6 127.5 164.9 126.4 164.2 126.9 162.6 128.8 163.3 132.1 161.0 135.5 161.4 137.0 160.0 136.8 158.9 138.0 156.6 141.8 156.3 143.6 154.4 142.8 153.1 143.6 152.4 145.4 152.4 151.2 150.5 152.0 150.5 153.8 153.4 157.5 153.4 158.5 152.4 158.9 148.9 155.6 147.6 156.9 146.6 156.1 144.0 157.5 140.6 155.1 137.2 156.9 137.1 154.6 140.6 149.2 137.2 149.4 134.5 147.9 135.1 148.5 133.0 148.2 133.6 149.8 132.3 150.0 131.0 148.0 131.9 147.2 131.4 146.2 132.1 145.0 131.0 142.7 128.8 142.3 127.3 143.8 128.4 141.3 131.0 142.0 131.4 141.4 130.6 141.4 130.9 140.1 130.1 139.1 131.7 138.3 129.7 137.8 130.1 135.7 129.0 135.0 128.1 135.5 127.8 134.8 130.4 134.7 131.6 136.5 132.3 135.9 132.1 135.0 134.0 133.6 133.0 132.5 133.8 131.9 132.4 132.2 131.4 130.5 133.2 129.4 128.8 129.9 127.2 129.1 128.7 128.0 129.0 126.4 128.2 127.0 127.7 126.4 128.4 124.4 127.8 124.0 129.0 122.9 127.3 121.9 124.3 122.0 122.0 123.2 122.0 122.0 128.5 118.5 132.1 114.1 136.2 112.4 139.3 109.7 140.8 100.5 142.5 100.1 143.1 95.9 146.7 93.0 149.0 92.4 149.3 90.3 148.2 89.7 149.5 89.9 150.1 88.8 153.5 93.2 155.4 97.7 157.5 99.0 165.3 96.2 173.1 97.5 178.0 92.8 178.6 89.6 178.3 86.7 175.0 83.0 179.4 84.8 180.6 84.4 187.6 79.7 188.6 77.9 190.6 77.3 193.3 78.6 196.1 78.7 196.8 77.3 197.5 78.1 198.5 76.5 199.5 79.9 201.6 78.4 203.7 79.9 203.2 81.3 206.7 83.5 208.8 83.5 210.6 85.6 215.4 84.9 217.3 83.4 216.7 85.2 217.4 85.2 218.9 84.0 218.2 86.6 217.3 86.7 218.7 87.0 217.2 90.3 216.7 93.8 217.2 95.7 218.5 95.3 221.2 98.8 221.2 100.4 218.9 103.0 221.8 103.2Z" fill="#d9d4c5" stroke="#8d8877" stroke-width=".8"/>
-    <rect x="122" y="10" width="190" height="156.8" fill="none" stroke="${INK}" stroke-width="2.5"/>
-    <path d="M234.3 66.8 234.3 67.4 233.9 68.0 233.3 68.7 233.0 69.8 232.6 71.0 231.4 72.0 230.4 73.5 229.2 75.2 229.1 77.0 228.9 77.5 229.1 78.1 229.1 78.6 229.8 79.2 229.9 80.0 230.3 80.6 231.1 81.7 231.6 82.5 230.7 82.9 229.5 83.2 228.5 83.7 227.3 84.2 226.5 84.7 225.2 85.9 223.1 86.3 222.3 86.4 222.1 85.5 221.2 85.1 221.1 84.9 221.6 84.0 221.9 83.4 220.5 83.8 219.6 82.8 219.3 81.6 219.7 81.0 220.4 79.7 221.2 79.9 221.9 79.6 225.0 73.8 226.0 73.2 226.7 72.8 227.2 72.4 227.3 72.1 227.8 71.3 227.9 70.8 228.5 69.8 230.1 69.0 230.7 68.8 231.7 67.3 232.4 66.2 233.3 66.0Z" fill="#e2231a" stroke="#e2231a" stroke-width="1"/>
-    <path d="M212.8 79.2 211 184M240.8 79.2 307 166" stroke="${INK}" stroke-width="2"/><circle cx="226.8" cy="76.2" r="14.5" fill="none" stroke="${INK}" stroke-width="2.5"/>
-    <circle cx="262" cy="192" r="52" fill="#bfe0f2" stroke="${INK}" stroke-width="3"/><path d="M290.5 156.3 290.5 158.5 289.0 160.9 286.7 163.6 285.6 167.7 283.9 172.4 279.4 176.1 275.6 181.9 271.1 188.4 270.6 195.4 270.0 197.1 270.6 199.3 270.6 201.4 273.4 203.6 273.9 206.8 275.1 209.0 278.4 213.1 280.1 216.3 276.7 217.6 272.3 218.7 268.3 221.0 264.0 222.7 260.6 224.5 255.7 229.2 247.8 230.7 244.6 231.1 243.9 227.7 240.6 226.0 240.1 225.5 242.2 221.9 243.3 219.5 237.8 221.4 234.5 217.3 233.5 212.8 235.0 210.3 237.3 205.5 240.6 206.4 243.3 205.3 255.1 183.0 258.9 180.6 261.7 179.1 263.4 177.8 264.0 176.5 265.5 173.3 266.2 171.4 268.3 167.7 274.5 164.9 276.7 163.8 280.7 158.1 283.5 154.0 286.7 153.1Z" fill="#e2231a" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-    ${numbers(91, 262, 46, 48, '123')}`],
-  /* 下の3つは写真を1000px前後に切り出し、その座標のままなぞったもの。文字だけマスに置き換えてある */
-  logo: ['30 30 940 895', '黒い枠の黄色い札。木と太陽の下に、マスが3行。5マス、6マス、8マス。3行目の5マス目が4番', `
-    <rect x="42" y="46" width="913" height="864" rx="72" fill="#0d0d0d"/><rect x="80" y="82" width="838" height="796" rx="48" fill="#f3ee3a"/>
-    <path d="M368 122 372 155C385 170 380 190 394 208 392 235 385 260 365 280 355 300 345 310 322 318 300 312 285 295 270 278L278 262 260 235 290 205 283 185 300 160C320 140 345 132 368 122Z" fill="#2f9438"/><path d="M340 300 334 422" stroke="#2f9438" stroke-width="17" stroke-linecap="round"/>
-    <path d="M240 487 295 448 335 438 360 448 428 430 470 446 510 438 555 422 560 442 600 452 625 446 663 463 610 474 580 468 555 480 510 470 480 480 440 468 410 480 375 470 350 484 310 478Z" fill="#23853a"/>
-    <ellipse cx="546" cy="295" rx="62" ry="55" fill="#fff" stroke="#e5380f" stroke-width="24"/>
-    <path d="M513 162C540 165 548 190 540 208 525 214 512 200 513 162ZM617 182C625 205 612 232 590 234 576 218 595 190 617 182ZM615 262C640 256 660 256 670 268 660 280 640 278 615 262ZM622 331C640 335 657 345 654 361 635 361 625 350 622 331ZM568 377 555 413 540 410ZM487 351C497 370 485 391 453 388 445 375 465 358 487 351ZM436 317 469 320 466 331 440 330ZM437 255 469 259 466 271 442 269ZM452 198C470 200 486 215 488 233 470 233 455 218 452 198Z" fill="#e5380f"/>
-    ${cells(150, 520, 5, 97, 86, -1, 8)}${cells(150, 638, 6, 90, 86, -1, 8)}${cells(158, 756, 8, 88, 86, 4, 8, 4)}`],
-  milk: ['25 19 950 936', '桃色の丸い缶バッジ。右に傾いた、青いふたのびんに4マス。4マス目が5番', `
-    <ellipse cx="500" cy="487" rx="466" ry="459" fill="#c9679f"/><ellipse cx="500" cy="487" rx="440" ry="433" fill="none" stroke="#dd8dbb" stroke-width="10"/>
-    <path d="M480 122C440 125 415 155 413 195L411 245C385 262 372 285 365 320 340 350 325 385 300 415 270 445 255 480 257 535 262 575 290 605 310 630 350 655 400 700 460 712 500 725 545 735 570 722 610 712 628 690 630 670 660 630 690 575 697 520 705 480 715 420 728 395 735 375 735 368 750 355 775 335 780 290 765 262 740 215 680 175 610 150 565 130 520 118 480 122Z" fill="#0d0d0d"/>
-    <path d="M470 172C500 155 540 160 575 172 640 190 710 235 735 270 752 300 745 335 715 348 695 355 685 372 665 377 645 378 635 362 627 335 618 320 605 322 600 340 590 358 575 358 567 345 560 325 555 305 540 295 520 290 512 315 490 312 475 305 480 275 470 264 455 262 440 270 433 255 440 235 452 215 455 198Z" fill="#0a55bd"/>
-    <path d="M425 305C440 303 448 312 455 325 462 345 480 357 500 350 515 338 522 330 535 340 545 360 545 380 560 388 580 390 590 375 602 375 615 390 630 403 650 404 665 402 672 395 682 402 688 420 672 450 675 480 668 520 655 560 650 590 645 625 620 655 600 675 570 690 530 688 495 684 460 672 430 650 400 640 365 620 320 595 303 570 292 545 290 515 289 495 310 465 335 440 345 410 360 380 370 350 385 335 400 325 410 312 425 305Z" fill="#f4f3f5"/>
-    <g transform="rotate(25 490 474)">${cells(334, 426, 4, 78, 96, 3, 8, 5)}</g>
-    <path d="M222 742C235 735 250 735 258 742 250 755 248 768 245 775 262 755 285 740 300 745 298 760 290 770 288 778 305 762 325 752 338 760 335 775 335 790 352 795M395 790 390 808M408 765 409 767M455 757C445 780 435 800 440 815M512 785C490 785 478 795 490 803 505 810 500 828 475 825M560 795 550 842M535 815 580 822M610 815C640 812 665 825 668 845 660 862 635 860 632 845 635 830 655 825 672 830" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`],
-  tin: ['0 214 470 1096', '金具の付いた、縦長の赤い缶。白いだ円の中に6マス。4マス目が6番', `
-    <g fill="none" stroke="#c79a1e"><ellipse cx="253" cy="262" rx="36" ry="38" stroke-width="13"/><ellipse cx="256" cy="325" rx="19" ry="48" stroke-width="13"/>
-    <rect x="205" y="368" width="80" height="200" rx="36" stroke-width="15"/><ellipse cx="237" cy="608" rx="16" ry="42" stroke-width="11"/><ellipse cx="233" cy="654" rx="26" ry="28" stroke="#a5873f" stroke-width="15"/></g>
-    <rect x="204" y="425" width="82" height="36" rx="6" fill="#e2b93a"/><rect x="204" y="469" width="82" height="34" rx="6" fill="#c79a1e"/><rect x="212" y="684" width="44" height="40" fill="#a5873f"/>
-    <path d="M75 755H393L385 1158Q235 1192 83 1158Z" fill="#df1a14"/><path d="M75 755H98L104 1168 83 1160Z" fill="#b3100c"/>
-    <path d="M72 728Q80 716 100 716H372Q392 716 400 728L405 756Q405 768 392 768H78Q65 768 65 756Z" fill="#ee2a22"/><path d="M68 750Q235 764 403 750M76 772Q235 784 393 772M83 1148Q235 1180 386 1148" fill="none" stroke="#a80f0b" stroke-width="6"/>
-    <ellipse cx="260" cy="935" rx="108" ry="77" fill="#df1a14" stroke="#fff" stroke-width="9"/>
-    ${cells(169, 912, 6, 30.5, 48, -1, 4)}<rect x="260.5" y="912" width="30.5" height="48" fill="${PINK}" stroke="${INK}" stroke-width="4"/>
-    <g fill="none" stroke="#fff" stroke-width="4">${[0, 1, 2, 3, 4, 5, 6.5, 7.5, 8.5].map(i => `<rect x="${154 + i * 21.8}" y="1086" width="21.8" height="34"/>`).join('')}</g>
-    <path d="M169 960 49 1210M352 960 421 1210" stroke="${INK}" stroke-width="4" stroke-dasharray="12 9"/>
-    ${cells(49, 1210, 6, 62, 90, 3, 6, 6)}`],
-  arrange: ['0 0 320 210', 'ドイツの旗の下に、枠が8つ。番号は3、4、1、5、6、2、1、5。その下に翻訳の記号', `
-    <rect x="115" y="10" width="90" height="18.5" fill="#111"/><rect x="115" y="28" width="90" height="18.5" fill="#d00"/><rect x="115" y="46" width="90" height="18" fill="#ffce00"/>
-    ${numbers(12, 82, 37, 46, '34156215')}
-    <g transform="translate(121 146)"><rect x="34" y="14" width="44" height="42" rx="5" fill="#fff" stroke="${INK}" stroke-width="3"/><text x="58" y="46" font-size="29" fill="${INK}" ${T}>あ</text>
-    <rect x="0" y="0" width="44" height="42" rx="5" fill="${INK}"/><text x="22" y="32" font-size="31" fill="#fff" ${T}>A</text></g>`]
-};
-const pic = name => {
-  const [box, label, body] = PICS[name], w = el('div');
-  w.innerHTML = `<svg class="pic" id="pic-${name}" viewBox="${box}" role="img" aria-label="${label}">${body}</svg>`;
-  return w.firstChild;
 };
 
 /* マーカーの塗り: 横に往復した線を重ね、重なりだけ濃くする */
@@ -197,7 +124,20 @@ const sheet = (cls, ...kids) => {
 const solve = () => { s.solved[s.tab] = true; save(); render(); const h = app.querySelector('h2'); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'start' }); } };
 const heading = t => el('h2', { tabIndex: -1, textContent: t });
 const button = (t, f, cls = 'go') => el('button', { type: 'button', className: cls, textContent: t, onclick: f });
-const fileLink = (i, cls, text) => el('a', { className: cls, href: MISSIONS[i].file, download: MISSIONS[i].file, textContent: text });
+const fileLink = (i, cls, text) => el('a', { className: cls, href: MISSIONS[i].file + '.docx', download: MISSIONS[i].file + '.docx', textContent: text });
+/* 謎を初めて開いたときに1回だけ、ファイルを自動で落とす。2回目以降は下のリンクから */
+const fetchFile = () => {
+  if (s.got[s.tab]) return;
+  s.got[s.tab] = true; save();
+  const a = fileLink(s.tab, 'vh', ''); document.body.append(a); a.click(); a.remove();
+};
+const PAGE = '<svg viewBox="0 0 44 56" aria-hidden="true"><path d="M3 3H29L41 15V53H3Z" fill="#fff" stroke="#1d1f26" stroke-width="4" stroke-linejoin="round"/><path d="M28 4V16H40" fill="none" stroke="#1d1f26" stroke-width="4"/></svg>';
+/* 落ちたファイルへの誘導。shareddocuments: はiPhoneの「ファイル」アプリを開く */
+const guide = i => {
+  const card = el('div', { className: 'doc', innerHTML: PAGE }); card.append(MISSIONS[i].file);
+  return [sheet('', card), el('p', { className: 'where', textContent: '「ファイル」アプリの\n「ダウンロード」の中' }),
+    el('a', { className: 'go', href: 'shareddocuments://', textContent: '「ファイル」をひらく' }), fileLink(i, 'quiet file', 'ダウンロードされないとき')];
+};
 const field = (id, label, placeholder) => {
   const i = el('input', { id, className: 'win', type: 'text', placeholder, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done' });
   i.setAttribute('autocapitalize', 'characters'); i.setAttribute('autocorrect', 'off'); i.setAttribute('aria-label', label);
@@ -208,20 +148,20 @@ const message = () => { const p = el('p', { className: 'msg' }); p.setAttribute(
 const views = {
   word(m) {
     const input = field('answer', '答え', m.placeholder), msg = message();
-    const done = s.solved[s.tab], ok = el('button', { className: 'go', textContent: 'OK', hidden: done });
+    const done = s.solved[s.tab], ok = el('button', { className: 'go send', textContent: 'OK', hidden: done });
     if (done) { input.value = m.answers[0]; input.readOnly = true; }
-    return [sheet('board', pic(m.pic)), el('form', { className: 'answer', onsubmit(e) {
+    return [el('form', { onsubmit(e) {
       e.preventDefault(); if (s.solved[s.tab]) return; const v = norm(input.value);
       if (!v) return input.focus();
       if (m.answers.includes(v)) { input.blur(); return solve(); }
       msg.textContent = 'ちがうみたい';
-    } }, input, !done && msg, ok)];
+    } }, sheet('', input), !done && msg, ok)];
   },
   items(m) {
     const msg = message(), inputs = [];
     const rows = m.items.map((it, i) => {
       const input = inputs[i] = field('item' + i, it.no + '番の文字', '');
-      const row = el('div', { className: 'item' }, pic(it.pic), el('label', {}, el('b', { textContent: it.no }), input));
+      const row = el('label', {}, el('b', { textContent: it.no }), input);
       row.lock = () => { row.classList.add('on'); input.value = it.answer; input.readOnly = true; };
       if (s.items[i]) row.lock();
       return row;
@@ -236,7 +176,7 @@ const views = {
       save(); msg.textContent = wrong ? 'ちがう文字がある' : '';
       if (m.items.every((_, i) => s.items[i])) { document.activeElement.blur(); return solve(); }
       if (!tried) inputs.find((_, i) => !s.items[i]).focus();
-    } }, sheet('items', ...rows), !done && msg, el('button', { className: 'go', textContent: 'OK', hidden: done }))];
+    } }, sheet('items', ...rows), !done && msg, el('button', { className: 'go send', textContent: 'OK', hidden: done }))];
   }
 };
 
@@ -252,8 +192,7 @@ const ask = () => {
     copy.textContent = ok ? 'コピーした' : 'コピーできなかった';
     setTimeout(() => copy.textContent = label, 2000);
   });
-  return [heading(ASK.title), fileLink(2, 'go', '3枚目の謎をダウンロード'),
-    el('p', { className: 'note', textContent: ASK.note }), copy,
+  return [heading(ASK.title), el('p', { className: 'note', textContent: ASK.note }), copy,
     el('a', { className: 'go', href: 'https://chatgpt.com/', target: '_blank', rel: 'noopener', textContent: 'ChatGPTをひらく' })];
 };
 
@@ -261,21 +200,21 @@ function render() {
   ro.disconnect();
   const m = MISSIONS[s.tab], last = s.tab === MISSIONS.length - 1 && s.solved[s.tab];
   tabs.replaceChildren(...MISSIONS.map((_, i) => {
-    const b = button(String(i + 1), () => { if (s.tab === i) return; s.tab = i; save(); render(); scrollTo(0, 0); tabs.children[i].focus({ preventScroll: true }); }, s.solved[i] ? 'ok' : '');
+    const b = button(String(i + 1), () => { if (s.tab === i) return; s.tab = i; save(); render(); scrollTo(0, 0); fetchFile(); tabs.children[i].focus({ preventScroll: true }); }, s.solved[i] ? 'ok' : '');
     b.setAttribute('aria-label', (i + 1) + '枚目の謎' + (s.solved[i] ? '（とけた）' : ''));
     if (s.tab === i) b.setAttribute('aria-current', 'true');
     return b;
   }));
-  app.replaceChildren(...[...views[m.type](m), !(last && s.found) && fileLink(s.tab, 'quiet file', (s.tab + 1) + '枚目の謎をダウンロード'), ...(last ? (s.found ? ask() : seek()) : [])].filter(Boolean));
+  app.replaceChildren(...[...guide(s.tab), ...views[m.type](m), ...(last ? (s.found ? ask() : seek()) : [])].filter(Boolean));
 }
 
 /* URLの末尾に #test を付けたときだけ、入力を消して最初からやり直すボタンが出る */
 const testBar = () => {
   const on = location.hash === '#test'; test.hidden = !on; document.body.classList.toggle('testing', on);
-  test.replaceChildren(button('最初から', () => { s = fresh(); save(); render(); scrollTo(0, 0); }, ''));
+  test.replaceChildren(button('最初から', () => { s = fresh(); save(); render(); scrollTo(0, 0); fetchFile(); }, ''));
 };
 addEventListener('hashchange', testBar);
-testBar(); render();
+testBar(); render(); fetchFile();
 }
 </script>
 </body>
