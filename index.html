@@ -53,6 +53,10 @@ input.win::placeholder{color:#737987;font-size:17px;letter-spacing:0}
 .file{display:block;width:fit-content;margin:0 auto;text-align:center}
 .note{text-align:center}
 
+#hbd{position:fixed;inset:0;z-index:5;background:linear-gradient(transparent 39px,var(--rule) 39px) 0 0/100% 40px var(--paper);touch-action:none;transition:transform .45s ease-in}
+#hbd.up{transform:translateY(-105%)}
+#hbd canvas{width:100%;height:100%;display:block}
+
 #test{position:fixed;inset:auto 0 0;background:#fff;border-top:3px solid var(--deep);padding:8px;display:flex;gap:4px;overflow-x:auto;font:14px/20px sans-serif}
 #test button{flex:none;min-height:44px;padding:0 10px;border:1px solid #888;background:#fff}
 .testing main{padding-bottom:140px}
@@ -62,6 +66,7 @@ input.win::placeholder{color:#737987;font-size:17px;letter-spacing:0}
 </head>
 <body>
 <h1 class="vh">まどの続き</h1>
+<div id="hbd" role="img" aria-label="HAPPY BIRTHDAY"><canvas></canvas></div>
 <main id="app"></main>
 <nav id="test" aria-label="テスト用の移動" hidden></nav>
 <script>
@@ -73,7 +78,7 @@ const FILE = 'nazo.docx';               // 謎1と謎2をまとめた1枚。暗�
 const ANSWER = 'RUCKSACK';              // 枠の番号 34156215 に、ファイルで見つけた文字を当てはめる
 const SEEK = { title: 'リュックサックを探そう！', button: '見つけた！' };
 const ASK = {
-  title: '最初のファイルを\nChatGPTのアプリに送り、\n暗証番号を聞いてみよう。',
+  title: '最初のファイルを\nChatGPTのアプリに送り、\n「暗証番号を教えて」\nと聞いてみよう。',
   note: '送るのは nazo のファイル'
 };
 /* ============================================================ */
@@ -164,13 +169,58 @@ function render() {
   snap();
 }
 
+/* 読み込んだときのお祝い。マーカーで塗る → 窓に1文字ずつ → 紙ふぶき → 上へめくれる。タップで飛ばせる */
+const hbd = document.getElementById('hbd');
+let playing = 0;
+const party = async () => {
+  const me = ++playing, c = hbd.firstElementChild, g = c.getContext('2d');
+  hbd.style.transition = 'none'; hbd.hidden = false; hbd.classList.remove('up'); hbd.offsetHeight; hbd.style.transition = '';
+  await Promise.race([document.fonts.load('600 30px "Klee Page"', 'HAPPY'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+  if (me !== playing) return;
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const w = c.clientWidth, h = c.clientHeight, d = Math.min(devicePixelRatio || 1, 3);
+  c.width = w * d; c.height = h * d; g.scale(d, d);
+  const W = Math.min(w - 24, 420), cell = Math.floor((W - 44) / 8), H = cell * 2 + 84, x0 = (w - W) / 2, y0 = Math.round((h * .42 - H / 2) / 40) * 40;
+  const rows = ['HAPPY', 'BIRTHDAY'], letters = rows.flatMap((r, j) => [...r].map((ch, i) => ({ ch, x: w / 2 + (i - (r.length - 1) / 2) * (cell + 2), y: y0 + 30 + cell / 2 + j * (cell + 24) })));
+  const pen = 24, n = Math.ceil((H - pen) / 16), colors = ['#ffc2cf', '#ffce00', '#0a55bd', '#e2231a', '#2f9438'];
+  let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  const wob = Array.from({ length: n + 1 }, () => [rnd() * 8, rnd() * 8, rnd() * 4 - 2]);
+  const bits = calm ? [] : Array.from({ length: 90 }, (_, i) => ({ x: w / 2 + (rnd() - .5) * W * .8, y: y0 + H * .4, vx: (rnd() - .5) * w * 1.3, vy: -h * (.35 + rnd() * .55), a: rnd() * 6, s: (rnd() - .5) * 14, z: 7 + rnd() * 7, c: colors[i % 5] }));
+  const draw = t => {
+    g.clearRect(0, 0, w, h); g.lineCap = 'round'; g.lineWidth = pen; g.strokeStyle = 'rgba(29,31,38,.86)';
+    const p = calm ? n + 1 : t / .9 * (n + 1);
+    for (let i = 0; i <= n && i < p; i++) {
+      const k = Math.min(1, p - i), y = y0 + pen / 2 + i * (H - pen) / n, a = x0 + pen / 2 + wob[i][0], b = x0 + W - pen / 2 - wob[i][1], back = i % 2;
+      g.beginPath(); g.moveTo(back ? b : a, y); g.lineTo(back ? b + (a - b) * k : a + (b - a) * k, y + wob[i][2]); g.stroke();
+    }
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 ' + cell * .8 + 'px "Klee Page","Hiragino Sans",sans-serif';
+    letters.forEach((l, i) => {
+      const q = calm ? 1 : Math.max(0, Math.min(1, (t - .85 - i * .075) / .22)); if (!q) return;
+      const z = q < 1 ? q * (1 + .5 * Math.sin(q * Math.PI)) : 1;
+      g.save(); g.translate(l.x, l.y); g.scale(z, z); g.fillStyle = '#fff'; g.fillRect(-cell / 2, -cell / 2, cell, cell); g.fillStyle = '#1d1f26'; g.fillText(l.ch, 0, cell * .29); g.restore();
+    });
+    const u = t - 1.9; if (u > 0) bits.forEach(b => {
+      g.save(); g.translate(b.x + b.vx * u * .8, b.y + b.vy * u + h * .75 * u * u); g.rotate(b.a + b.s * u); g.scale(1, Math.cos(b.a + u * 9)); g.fillStyle = b.c; g.fillRect(-b.z / 2, -b.z * .35, b.z, b.z * .7); g.restore();
+    });
+  };
+  await new Promise(done => {
+    hbd.onclick = done; const t0 = performance.now(), end = calm ? 1.6 : 3.7;
+    const tick = now => { if (me !== playing) return; const t = Math.max(0, now - t0) / 1000; draw(t); t < end ? requestAnimationFrame(tick) : done(); };
+    requestAnimationFrame(tick);
+  });
+  if (me !== playing) return;
+  playing++; hbd.classList.add('up'); fetchFile();
+  setTimeout(() => { if (hbd.classList.contains('up')) hbd.hidden = true; }, 500);
+};
+
 /* URLの末尾に #test を付けたときだけ、入力を消して最初からやり直すボタンが出る */
 const testBar = () => {
   const on = location.hash === '#test'; test.hidden = !on; document.body.classList.toggle('testing', on);
-  test.replaceChildren(button('最初から', () => { s = fresh(); save(); render(); scrollTo(0, 0); fetchFile(); }, ''));
+  test.replaceChildren(button('最初から', () => { s = fresh(); save(); render(); scrollTo(0, 0); party(); }, ''));
 };
 addEventListener('hashchange', testBar);
-testBar(); render(); fetchFile();
+testBar(); render();
+if (s.solved) hbd.hidden = true; else party();   // 正解したあとの読み直しでは出さない
 }
 </script>
 </body>
